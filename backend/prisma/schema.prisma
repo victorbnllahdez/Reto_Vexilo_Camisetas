@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String          @id @default(cuid())
+  email              String          @unique
+  passwordHash       String?
+  name               String
+  lastName           String?
+  avatarUrl          String?
+  googleId           String?         @unique
+  loyaltyPoints      Int             @default(0)
+  role               Role            @default(USER)
+  resetPasswordToken String?
+  resetTokenExpires  DateTime?
+  createdAt          DateTime        @default(now())
+  designs            Design[]
+  orders             Order[]
+  reviews            Review[]
+
+  @@map("users")
+}
+
+model Design {
+  id          String      @id @default(cuid())
+  userId      String?
+  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name        String
+  countryCode String
+  country     Country     @relation(fields: [countryCode], references: [code])
+  designData  Json
+  previewUrl  String?
+  isPublic    Boolean     @default(false)
+  isBought    Boolean     @default(false)
+  style       String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+  aiGenerated Boolean     @default(true)
+
+  @@index([userId])
+  @@index([countryCode])
+  @@index([isPublic, createdAt])
+  @@map("designs")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status          OrderStatus @default(PROCESSING)
+  items           OrderItem[]
+  shippingAddress Json
+  subtotal        Float
+  shipping        Float
+  total           Float
+  paymentIntentId String?
+  trackingNumber  String?
+  trackingUrl     String?
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  reviews         Review[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  designId  String
+  design    Design   @relation(fields: [designId], references: [id])
+  quantity  Int
+  size      Size
+  material  Material
+  unitPrice Float
+  total     Float
+
+  @@index([orderId])
+  @@index([designId])
+  @@map("order_items")
+}
+
+model Country {
+  code           String          @id
+  name           String
+  nameEs         String
+  flagEmoji      String
+  flagUrl        String
+  shieldUrl      String
+  primaryColor   String
+  secondaryColor String
+  group          String?
+  fifaRanking    Int?
+  designs        Design[]
+  aiDesignCaches AIDesignCache[]
+
+  @@map("countries")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?
+  photoUrl  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([orderId])
+  @@map("reviews")
+}
+
+model AIDesignCache {
+  id          String   @id @default(cuid())
+  countryCode String
+  country     Country  @relation(fields: [countryCode], references: [code], onDelete: Cascade)
+  style       String
+  designs     Json
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@unique([countryCode, style])
+  @@map("ai_design_cache")
+}
+
+enum OrderStatus {
+  PROCESSING
+  IN_PRODUCTION
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum Role {
+  USER
+  ADMIN
+  WORKER
+}
+
+enum Size {
+  XS
+  S
+  M
+  L
+  XL
+  XXL
+  XXXL
+}
+
+enum Material {
+  POLYESTER
+  DRYFITPRO
+  COTTON_PREMIUM
+}
